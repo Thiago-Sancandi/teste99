@@ -1,0 +1,141 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ScappeDemonn</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: black; }
+        canvas { display: block; }
+        #difficulty {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            z-index: 10;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            padding: 10px;
+            font-family: sans-serif;
+        }
+    </style>
+</head>
+<body>
+<div id="difficulty">
+    Dificuldade:
+    <select id="difficultySelect">
+        <option value="0.01">Fácil</option>
+        <option value="0.03">Médio</option>
+        <option value="0.06">Difícil</option>
+    </select>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+let scene, camera, renderer, player, monster;
+let keys = {};
+let walls = [];
+let speed = 0.1;
+let monsterSpeed = 0.01;
+let clock = new THREE.Clock();
+
+document.getElementById("difficultySelect").addEventListener("change", e => {
+    monsterSpeed = parseFloat(e.target.value);
+});
+
+function createWall(x, z) {
+    const geo = new THREE.BoxGeometry(1, 2, 1);
+    const mat = new THREE.MeshBasicMaterial({color: 0x3333ff});
+    const wall = new THREE.Mesh(geo, mat);
+    wall.position.set(x, 1, z);
+    scene.add(wall);
+    walls.push(wall);
+}
+
+function checkCollision(obj, dx, dz) {
+    let future = obj.position.clone();
+    future.x += dx;
+    future.z += dz;
+    for (let wall of walls) {
+        if (future.distanceTo(wall.position) < 1.1) return true;
+    }
+    return false;
+}
+
+function init() {
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+    renderer = new THREE.WebGLRenderer();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // chão
+    const floorGeo = new THREE.PlaneGeometry(50, 50);
+    const floorMat = new THREE.MeshBasicMaterial({color: 0x222222});
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    // jogador
+    const playerGeo = new THREE.BoxGeometry(1, 2, 1);
+    const playerMat = new THREE.MeshBasicMaterial({color: 0x00ff00});
+    player = new THREE.Mesh(playerGeo, playerMat);
+    player.position.y = 1;
+    scene.add(player);
+
+    // monstro
+    const monsterGeo = new THREE.BoxGeometry(1, 2, 1);
+    const monsterMat = new THREE.MeshBasicMaterial({color: 0xff0000});
+    monster = new THREE.Mesh(monsterGeo, monsterMat);
+    monster.position.set(10, 1, 10);
+    scene.add(monster);
+
+    // paredes simples
+    for (let i = -10; i <= 10; i += 2) {
+        createWall(i, -10);
+        createWall(i, 10);
+        createWall(-10, i);
+        createWall(10, i);
+    }
+    // paredes internas
+    createWall(0, 2); createWall(2, 2); createWall(-2, 2);
+    createWall(2, 4); createWall(2, 6); createWall(4, 6);
+    createWall(-4, -2); createWall(-6, -2); createWall(-6, 0);
+
+    camera.position.set(0, 10, 10);
+    camera.lookAt(0, 0, 0);
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    let moveX = 0, moveZ = 0;
+    if (keys['w'] || keys['ArrowUp']) moveZ -= speed;
+    if (keys['s'] || keys['ArrowDown']) moveZ += speed;
+    if (keys['a'] || keys['ArrowLeft']) moveX -= speed;
+    if (keys['d'] || keys['ArrowRight']) moveX += speed;
+
+    if (!checkCollision(player, moveX, 0)) player.position.x += moveX;
+    if (!checkCollision(player, 0, moveZ)) player.position.z += moveZ;
+
+    camera.position.x = player.position.x;
+    camera.position.z = player.position.z + 10;
+    camera.lookAt(player.position);
+
+    // perseguição do monstro
+    const distance = player.position.distanceTo(monster.position);
+    if (distance < 8) {
+        const dir = player.position.clone().sub(monster.position).normalize().multiplyScalar(monsterSpeed);
+        if (!checkCollision(monster, dir.x, 0)) monster.position.x += dir.x;
+        if (!checkCollision(monster, 0, dir.z)) monster.position.z += dir.z;
+    }
+
+    renderer.render(scene, camera);
+}
+
+window.addEventListener("keydown", (e) => keys[e.key.toLowerCase()] = true);
+window.addEventListener("keyup", (e) => keys[e.key.toLowerCase()] = false);
+
+init();
+animate();
+</script>
+</body>
+</html>
